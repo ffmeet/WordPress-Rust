@@ -1,34 +1,48 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Milu — WordPress Rust
 
-## About Laravel
+基于 Laravel Rust 的独立 CMS 探索项目。继承 WordPress 的安装与扩展便利，借鉴 EmDash 的扩展隔离方向和 Ghost 的内容发布体验。不兼容 PHP 插件或主题代码。
 
-Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+## 实施计划
 
-- [Simple, fast routing engine](https://laravel.com/rust/docs/routing).
-- Modern frontends in React or Vue with [Inertia](https://laravel.com/rust/docs/inertia).
-- Expressive [request validation](https://laravel.com/rust/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/rust/docs/session) and [cache](https://laravel.com/rust/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/rust/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/rust/docs/migrations).
-- [Robust background job processing](https://laravel.com/rust/docs/queues).
-- [Concurrent task management](https://laravel.com/rust/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/rust/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/rust/docs/broadcasting).
+功能覆盖、实施顺序与验收标准见 [Milu 产品路线图](docs/ROADMAP.md)。
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## 当前状态
 
-## Learning Laravel
+当前已实现：
 
-Laravel for Rust has extensive and thorough [documentation](https://laravel.com/rust/docs), making it a breeze to get started with the framework. If you're new to Laravel for Rust, start with the [installation guide](https://laravel.com/rust/docs/installation).
+- 无需前端构建的浏览器安装页与管理界面，访问 `/admin`。
+- 首次安装创建站点与唯一管理员，事务提交，安装后关闭创建入口。
+- 会话登录、退出、登录限流及 CSRF 防护。
+- 管理员文章分页、服务端搜索与全量统计，新建、修改、发布与撤回草稿。
+- 文章版本冲突保护、回收站和恢复为草稿。
+- 统一导航注册与 WordPress 官方 SVG 图标。
+- 页面独立管理，分类与标签创建和内容关联。
+- 草稿、待审核、私密、立即发布和 UTC 定时公开。
+- SQLite 持久化，公开文章 API 仅返回发布时间已到的文章，最多 20 篇。
 
-## Code of Conduct
+当前编辑器为纯文本，支持插入媒体 Markdown 链接，公开输出为 JSON API。媒体库支持图片/PDF 上传、搜索分页与名称/替代文本编辑，单文件最大 1MB，媒体 URL 公开可访问。缩略图生成、引用追踪、删除、富文本、主题渲染、隔离插件、备份恢复与一步安装分发包尚未实现。
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## 本地开发
 
-## Security Vulnerabilities
+需要 Rust 1.99 或更新版本。
 
-Please review [our security policy](https://github.com/laravel/rust/security/policy) on how to report security vulnerabilities.
+```sh
+cp .env.example .env
+cargo run -- key:generate
+cargo run -- migrate
+cargo run -- serve
+```
 
-## License
+启动后访问 `http://localhost:8000/admin` 完成安装。项目未预置管理员密码。安装阶段应仅在可信本机环境操作；上线部署前需配置 HTTPS、生产环境与调试关闭。
 
-Laravel for Rust is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+接口：`/up`、`/api/version`、`/api/posts`。当前首页同样显示管理入口，后台资源编译进程序，不需要 Node.js。
+
+```sh
+cargo test
+cargo clippy --all-targets -- -D warnings
+cargo fmt --check
+```
+
+目标是最终用户无需 Rust、Node.js 或独立数据库即可安装。当前是源码开发骨架，尚未达到一步安装交付状态。下一阶段完善媒体、内容预览、主题渲染，再验证隔离扩展机制。
+
+基于 MIT 许可的 Laravel Rust 官方应用骨架，保留原始许可证。
