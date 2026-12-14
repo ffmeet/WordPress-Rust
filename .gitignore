@@ -20,3 +20,5 @@
 /storage/app/backups/
 
 /storage/app/public/media/
+
+/resources/editor/node_modules/

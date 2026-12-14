@@ -105,7 +105,6 @@ pub async fn update(
 ) -> laravel::Result<Json<Post>> {
     authorize(&user).await?;
     laravel::abort_if(post.deleted_at.is_some(), 409)?;
-    super::terms::validate_content(&post.kind, &input.term_ids).await?;
     laravel::abort_if(
         Post::query()
             .filter(Post::slug.eq(&input.slug) & Post::id.ne(post.id))
@@ -113,10 +112,17 @@ pub async fn update(
             .await?,
         409,
     )?;
+    laravel::db::transaction(async |_| {
+    super::terms::validate_content(&post.kind, &input.term_ids).await?;
     let affected = update!(Post::query().filter(Post::id.eq(post.id) & Post::version.eq(input.version) & Post::deleted_at.is_null()) {
         title: input.title, slug: input.slug, body: input.body, term_ids: laravel::db::Json(input.term_ids), version += 1
     }).await?;
     laravel::abort_if(affected == 0, 409)?;
+    laravel::model::create!(crate::models::Revision {
+        post_id: post.id, version: post.version, title: &post.title, slug: &post.slug, body: &post.body, term_ids: post.term_ids.clone()
+    }).await?;
+    Ok(())
+    }).await?;
     Ok(Json(Post::find_or_fail(post.id).await?))
 }
 

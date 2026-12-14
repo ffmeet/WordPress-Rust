@@ -11,7 +11,10 @@
         "ssr": "node bootstrap/ssr/app.js",
         "types:check": "tsc --noEmit",
         "check": "vp check",
-        "check:fix": "vp check --fix"
+        "check:fix": "vp check --fix",
+        "editor:install": "npm --prefix resources/editor ci",
+        "build:editor": "npm --prefix resources/editor run build",
+        "test:editor": "npm --prefix resources/editor test"
     },
     "dependencies": {
         "@inertiajs/react": "^3.8.0",

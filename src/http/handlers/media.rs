@@ -12,6 +12,7 @@ pub struct Filters {
     page: u32,
     #[validate(max_length(200))]
     search: Option<String>,
+    status: Option<String>,
 }
 
 pub async fn index(
@@ -19,7 +20,16 @@ pub async fn index(
     Query(filters): Query<Filters>,
 ) -> laravel::Result<Json<serde_json::Value>> {
     authorize(&user).await?;
-    let mut query = Media::query();
+    let trash = match filters.status.as_deref() {
+        None | Some("active") => false,
+        Some("trash") => true,
+        _ => return Err(laravel::abort(422)),
+    };
+    let mut query = if trash {
+        Media::query().filter(Media::deleted_at.is_not_null())
+    } else {
+        Media::query().filter(Media::deleted_at.is_null())
+    };
     if let Some(search) = filters.search.filter(|s| !s.is_empty()) {
         query = query.filter(Media::name.like(format!("%{search}%")));
     }
@@ -78,18 +88,52 @@ pub struct Metadata {
     name: String,
     #[validate(max_length(1000))]
     alt: Option<String>,
+    #[validate(min_value(1))]
+    version: u64,
 }
 
 pub async fn update(
     Authenticated(user): Authenticated<User>,
-    mut media: Media,
+    media: Media,
     Valid(input): Valid<Metadata>,
 ) -> laravel::Result<Json<Media>> {
     authorize(&user).await?;
-    update!(media {
-        name: input.name,
-        alt: input.alt.unwrap_or_default()
-    })
-    .await?;
-    Ok(Json(media))
+    let affected = update!(Media::query().filter(Media::id.eq(media.id) & Media::version.eq(input.version) & Media::deleted_at.is_null()) {
+        name: input.name, alt: input.alt.unwrap_or_default(), version += 1
+    }).await?;
+    laravel::abort_if(affected == 0, 409)?;
+    Ok(Json(Media::find_or_fail(media.id).await?))
+}
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct Version {
+    #[validate(min_value(1))]
+    version: u64,
+}
+
+pub async fn destroy(
+    Authenticated(user): Authenticated<User>,
+    media: Media,
+    Valid(input): Valid<Version>,
+) -> laravel::Result<Json<Media>> {
+    authorize(&user).await?;
+    let affected = update!(Media::query().filter(Media::id.eq(media.id) & Media::version.eq(input.version) & Media::deleted_at.is_null()) {
+        deleted_at: laravel::now(), version += 1
+    }).await?;
+    laravel::abort_if(affected == 0, 409)?;
+    Ok(Json(Media::find_or_fail(media.id).await?))
+}
+
+pub async fn restore(
+    Authenticated(user): Authenticated<User>,
+    media: Media,
+    Valid(input): Valid<Version>,
+) -> laravel::Result<Json<Media>> {
+    authorize(&user).await?;
+    let affected = update!(Media::query().filter(Media::id.eq(media.id) & Media::version.eq(input.version) & Media::deleted_at.is_not_null()) {
+        deleted_at: None::<laravel::time::Timestamp>, version += 1
+    }).await?;
+    laravel::abort_if(affected == 0, 409)?;
+    Ok(Json(Media::find_or_fail(media.id).await?))
 }

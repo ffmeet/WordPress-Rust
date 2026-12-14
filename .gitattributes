@@ -4,3 +4,7 @@
 *.html diff=html
 *.md diff=markdown
 *.rs diff=rust
+
+# Generated vendor strings contain significant Markdown spaces and license formatting.
+resources/admin/tiptap.bundle.js whitespace=-blank-at-eol
+resources/admin/tiptap.LICENSE.txt whitespace=-blank-at-eof

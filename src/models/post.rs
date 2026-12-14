@@ -5,6 +5,8 @@ use laravel::time::Timestamp;
 pub struct Post {
     pub id: u64,
     #[default]
+    pub comments_enabled: bool,
+    #[default]
     pub kind: String,
     #[default]
     pub workflow: String,

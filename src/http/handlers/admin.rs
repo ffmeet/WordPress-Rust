@@ -80,7 +80,11 @@ pub async fn login(auth: Auth<User>, input: ValidRequest<Login>) -> laravel::Res
     let limit = Limit::per_minute(5);
     rate_limit::check(&key, limit).await??;
     rate_limit::hit(&key, limit).await?;
-    auth.attempt(&input.email, &input.password).await?;
+    let Some(user) = auth.validate(&input.email, &input.password).await? else {
+        laravel::validation::invalid!(email => "邮箱或密码不正确");
+    };
+    laravel::abort_if(user.disabled, 403)?;
+    auth.login(&user).await?;
     Ok(Json(serde_json::json!({"ok": true})))
 }
 
@@ -91,7 +95,11 @@ pub async fn logout(auth: Auth<User>) -> laravel::Result<Json<serde_json::Value>
 
 pub(super) async fn authorize(user: &User) -> laravel::Result<()> {
     let site = Site::find_or_fail(1).await?;
-    laravel::abort_if(site.admin_id != user.id, 403)
+    let user = User::find_or_fail(user.id).await?;
+    laravel::abort_if(
+        user.disabled || (site.admin_id != user.id && user.role != "editor"),
+        403,
+    )
 }
 
 #[laravel::input]
@@ -118,14 +126,28 @@ pub async fn store(
     Valid(input): Valid<PostInput>,
 ) -> laravel::Result<Json<Post>> {
     authorize(&user).await?;
-    super::terms::validate_content(&input.kind, &input.term_ids).await?;
-    let post = create!(Post {
-        title: input.title,
-        slug: input.slug,
-        body: input.body,
-        kind: input.kind,
-        term_ids: laravel::db::Json(input.term_ids)
+    let post = laravel::db::transaction(async |_| {
+        super::terms::validate_content(&input.kind, &input.term_ids).await?;
+        let default_comments = Site::find_or_fail(1).await?.default_comments;
+        let post = create!(Post {
+            comments_enabled: input.kind == "post" && default_comments,
+            title: input.title,
+            slug: input.slug,
+            body: input.body,
+            kind: input.kind,
+            term_ids: laravel::db::Json(input.term_ids)
+        })
+        .await?;
+        Ok(post)
     })
     .await?;
     Ok(Json(post))
+}
+
+pub async fn editor_asset() -> laravel::http::Response {
+    include_str!("../../../resources/admin/tiptap.bundle.js")
+        .with_header("content-type", "text/javascript; charset=utf-8")
+        .with_header("cache-control", "no-cache")
+        .with_header("x-content-type-options", "nosniff")
+        .into_response()
 }
